@@ -1,0 +1,968 @@
+NODE-EXPRESS-GRAPHQL-POSTGRES-TYPEORM PROJECT SETUP GUIDE
+Generated: December 26, 2026
+
+1. PROJECT OVERVIEW
+-------------------
+This project is a modular REST and GraphQL API built with:
+- Node.js
+- Express 5
+- TypeScript
+- Apollo Server 6
+- GraphQL Tools
+- PostgreSQL
+- TypeORM
+- Joi validation
+- JSON Web Tokens
+- bcrypt password hashing
+- EJS views
+- Helmet, CORS, Morgan, and express-rate-limit
+
+The API is organized by feature modules. GraphQL operations are split into typeDefs and resolvers, while database behavior is isolated in services and entities. Authentication is performed with JWT and authorization is enforced with GraphQL directives and permission names.
+
+The GraphQL endpoint is:
+http://localhost:4000/graphql
+
+The REST endpoints include:
+GET /api/health
+GET /
+
+2. PREREQUISITES
+----------------
+Install the following:
+- Node.js 20 or newer
+- npm
+- PostgreSQL 13 or newer
+- PostgreSQL pgAdmin or another database tool
+- Git
+- VS Code recommended
+
+Verify installations:
+node --version
+npm --version
+psql --version
+
+Use PowerShell or Bash. All commands below assume the project root directory.
+
+3. CREATE THE PROJECT FROM SCRATCH
+---------------------------------
+mkdir node-express-graphql-postgres-typeorm
+cd node-express-graphql-postgres-typeorm
+npm init -y
+
+Initialize Git:
+git init
+
+Create TypeScript configuration:
+mkdir src
+npx tsc --init
+
+If a fresh setup is preferred, install dependencies using these commands:
+
+Core runtime dependencies:
+npm install express express5 cors helmet morgan dotenv ejs
+npm install @apollo/server @as-integrations/express5 graphql @graphql-tools/schema @graphql-tools/merge @graphql-tools/utils
+npm install typeorm pg reflect-metadata
+npm install joi bcryptjs jsonwebtoken express-rate-limit
+
+Development dependencies:
+npm install -D typescript tsx @types/node @types/express @types/cors @types/ejs @types/morgan @types/jsonwebtoken @types/pg
+
+Note: The actual package.json currently specifies express ^5.3.0 and CORS is provided by the cors package.
+
+4. INITIAL package.json SCRIPTS
+-------------------------------
+Use these scripts in package.json:
+
+"scripts": {
+  "dev": "tsx watch src/server.ts",
+  "build": "tsc",
+  "start": "node dist/server.js",
+  "typecheck": "tsc --noEmit",
+  "migration:generate": "tsx ./node_modules/typeorm/cli.js migration:generate -d src/database/data-source.ts",
+  "migration:run:dev": "tsx ./node_modules/typeorm/cli.js migration:run -d src/database/data-source.ts",
+  "migration:revert:dev": "tsx ./node_modules/typeorm/cli.js migration:revert -d src/database/data-source.ts",
+  "migration:show:dev": "tsx ./node_modules/typeorm/cli.js migration:show -d src/database/data-source.ts",
+  "migration:run": "typeorm migration:run -d dist/database/data-source.js",
+  "migration:revert": "typeorm migration:revert -d dist/database/data-source.js",
+  "migration:show": "typeorm migration:show -d dist/database/data-source.js",
+  "seed:dev": "tsx src/database/seeders/run-seeders.ts",
+  "seed": "node dist/database/seeders/run-seeders.js"
+}
+
+Set package.json "type" to "module" for ESM imports. Add .js extensions to TypeScript imports, for example:
+import app from './app.js'
+
+5. TypeScript CONFIGURATION
+---------------------------
+The project uses strict TypeScript with nodenext module resolution. Important settings include:
+- rootDir: ./src
+- outDir: ./dist
+- module: nodenext
+- moduleResolution: nodenext
+- target: ES2022
+- strict: true
+- experimentalDecorators: true
+- emitDecoratorMetadata: true
+- useDefineForClassFields: false
+- noUnusedLocals: true
+- noUnusedParameters: true
+- noImplicitReturns: true
+- noFallthroughCasesInSwitch: true
+- verbatimModuleSyntax: true
+- isolatedModules: true
+
+Source and declaration files are compiled to dist.
+
+6. PROJECT FOLDER STRUCTURE
+---------------------------
+node-express-graphql-postgres-typeorm/
+├── .env
+├── .env.example
+├── .gitignore
+├── package.json
+├── package-lock.json
+├── tsconfig.json
+├── project-setup-guide.txt
+├── public/
+│   ├── css/style.css
+│   ├── fonts/
+│   ├── images/
+│   └── js/
+├── src/
+│   ├── app.ts
+│   ├── server.ts
+│   ├── common/
+│   │   ├── constants/messages.ts
+│   │   └── middleware/graphql-auth.middleware.ts
+│   ├── config/
+│   │   ├── app.config.ts
+│   │   ├── database.config.ts
+│   │   └── paths.ts
+│   ├── controllers/
+│   │   ├── home.controller.ts
+│   │   └── api/health.controller.ts
+│   ├── database/
+│   │   ├── data-source.ts
+│   │   ├── migrations/
+│   │   └── seeders/
+│   ├── graphql/
+│   │   ├── graphql-context.ts
+│   │   ├── graphql-server.ts
+│   │   ├── schema.ts
+│   │   └── directives/
+│   ├── modules/
+│   │   ├── addresses/
+│   │   ├── auth/
+│   │   ├── family-details/
+│   │   ├── permissions/
+│   │   ├── role-permissions/
+│   │   ├── roles/
+│   │   └── users/
+│   ├── routes/
+│   │   ├── api.routes.ts
+│   │   └── web.routes.ts
+│   └── views/
+│       ├── layouts/
+│       ├── pages/home.ejs
+│       ├── partials/
+│       └── pdf/
+└── tests/
+    ├── integration/
+    └── unit/
+
+7. POSTGRESQL DATABASE SETUP
+----------------------------
+Open pgAdmin or psql and create a database:
+
+CREATE DATABASE node_express_graphql_postgres_typeorm;
+
+Verify the database:
+\l
+
+Use a development-only PostgreSQL user or the postgres administrator account. Do not commit real passwords or production secrets.
+
+8. ENVIRONMENT CONFIGURATION
+----------------------------
+Copy the example environment file:
+cp .env.example .env
+
+On Windows PowerShell:
+Copy-Item .env.example .env
+
+Required application variables:
+NODE_ENV=development
+PORT=4000
+APP_NAME=node-express-graphql-postgres-typeorm
+
+Required PostgreSQL variables:
+DB_HOST=localhost
+DB_PORT=5432
+DB_USERNAME=postgres
+DB_PASSWORD=your_password
+DB_DATABASE=node_express_graphql_postgres_typeorm
+
+Required authentication variables:
+JWT_SECRET=replace_with_a_long_random_secret
+JWT_EXPIRES_IN=60m
+BCRYPT_SALT_ROUNDS=12
+
+CORS variable:
+CORS_ORIGIN=http://localhost:3000
+
+Seeder variables:
+ADMIN_FIRST_NAME=System
+ADMIN_LAST_NAME=Admin
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=Admin@123
+ADMIN_MOBILE_NUMBER=9876543210
+NORMAL_USER_FIRST_NAME=Test
+NORMAL_USER_LAST_NAME=User
+NORMAL_USER_EMAIL=user@example.com
+NORMAL_USER_PASSWORD=User@123
+NORMAL_USER_MOBILE_NUMBER=9876543211
+
+Generate a strong secret with OpenSSL:
+openssl rand -base64 48
+
+The .env file must never be committed. Keep .env.example free of real secrets.
+
+9. APPLICATION CONFIGURATION
+----------------------------
+Create src/config/app.config.ts for application settings. It reads:
+- NODE_ENV
+- PORT
+- APP_NAME
+- CORS_ORIGIN
+- JWT_SECRET
+- JWT_EXPIRES_IN
+- BCRYPT_SALT_ROUNDS
+
+Create src/config/database.config.ts for PostgreSQL settings.
+
+Create src/config/paths.ts for absolute paths used by EJS and static files.
+
+10. TypeORM DATA SOURCE
+-----------------------
+Create src/database/data-source.ts.
+
+Configure:
+- type: postgres
+- synchronize: false
+- logging: enabled outside production
+- entity glob: src/modules/**/*.entity.ts in development
+- entity glob: dist/modules/**/*.entity.js in production
+- migration glob: src/database/migrations/*.ts in development
+- migration glob: dist/database/migrations/*.js in production
+- migrationsTableName: migrations
+
+Never enable synchronize: true for this migration-based project.
+
+11. EXPRESS APPLICATION SETUP
+-----------------------------
+Create src/app.ts:
+- Initialize Express
+- Apply Helmet security headers
+- Configure CORS
+- Configure Morgan logging
+- Add JSON and URL-encoded parsers
+- Configure EJS and views
+- Expose the public directory
+- Mount REST routes under /api and /
+
+Create src/routes/api.routes.ts and mount the health controller.
+Create src/routes/web.routes.ts and mount the home controller.
+
+Create src/server.ts:
+- Import reflect-metadata
+- Initialize AppDataSource
+- Configure GraphQL
+- Start Express on the configured port
+- Log startup failures
+- Destroy the database connection if startup fails
+
+12. TYPEORM ENTITIES
+--------------------
+Create entities inside each module's entities directory.
+
+The initial schema contains:
+- User
+- Role
+- Permission
+- RolePermission
+- Address
+- FamilyDetail
+
+Entity conventions:
+- @Entity names the PostgreSQL table
+- @PrimaryGeneratedColumn creates integer primary keys
+- @Column defines fields
+- @CreateDateColumn and @UpdateDateColumn maintain timestamps
+- @DeleteDateColumn implements soft deletes
+- @Index creates unique or query indexes
+- @ManyToOne, @OneToOne, and @OneToMany define relationships
+- @JoinColumn specifies foreign-key columns
+- onDelete: RESTRICT prevents unsafe linked record deletion
+
+The User entity includes:
+- firstName
+- lastName
+- email
+- password, hidden with select: false
+- mobileNumber
+- isActive
+- roleId
+- role relation
+- address list relation
+- family detail relation
+
+13. MIGRATIONS
+--------------
+The project should use migrations instead of synchronize.
+
+Create a migration after entity changes:
+npm run migration:generate -- src/database/migrations/NameOfMigration
+
+Run pending migrations in development:
+npm run migration:run:dev
+
+Show migration status:
+npm run migration:show:dev
+
+Revert the latest migration:
+npm run migration:revert:dev
+
+Build and run production migrations:
+npm run build
+npm run migration:run
+
+The initial migration creates:
+- addresses
+- family_details
+- users
+- roles
+- role_permissions
+- permissions
+
+It also creates unique indexes and foreign-key constraints.
+
+Before generating migrations:
+- Check entity imports
+- Verify database credentials
+- Review migration SQL
+- Commit migrations in source control
+- Never edit an already deployed migration; create a new migration instead
+
+14. SEEDERS
+------------
+Seeder files are in src/database/seeders.
+
+permission.seeder.ts
+- Seeds 24 CRUD permissions for users, roles, permissions, role-permissions, addresses, and family details
+- Restores soft-deleted permissions
+- Skips existing active permissions
+
+role.seeder.ts
+- Seeds Admin and User roles
+- Restores soft-deleted roles
+
+role-permission.seeder.ts
+- Assigns all permissions to Admin
+- Ensures the Admin has full access
+- Removes USER_READ from the normal User role
+
+user.seeder.ts
+- Reads admin and normal-user values from environment variables
+- Validates required fields and password length
+- Checks role existence
+- Hashes passwords with bcrypt
+- Restores or skips existing accounts
+- Prevents an email from belonging to a different role
+
+run-seeders.ts
+- Initializes the database connection
+- Runs seeders in dependency order
+- Closes the database connection
+
+Run seeders in development:
+npm run seed:dev
+
+Run compiled seeders in production:
+npm run build
+npm run seed
+
+Recommended order:
+1. migration:run:dev
+2. seed:dev
+3. dev
+
+Seeding is designed to be repeatable and should not create duplicate records.
+
+15. MODULE IMPLEMENTATION PATTERN
+---------------------------------
+Each feature module should contain:
+<module>/
+├── <module>.service.ts
+├── <module>.validation.ts
+├── entities/<module>.entity.ts
+└── graphql/
+    ├── <module>.type-defs.ts
+    └── <module>.resolvers.ts
+
+Implementation flow:
+1. Create or update the TypeORM entity
+2. Create a migration
+3. Run the migration
+4. Add Joi schemas to the validation file
+5. Implement database operations in the service
+6. Define GraphQL types and operations in type-defs
+7. Implement resolver functions
+8. Merge resolvers in src/graphql/schema.ts
+9. Add permissions to seeders where required
+10. Test with Apollo Sandbox or GraphQL Playground
+
+16. GraphQL TYPE-DEFS
+---------------------
+GraphQL type definitions describe types, inputs, queries, mutations, and authorization directives.
+
+Create src/modules/<module>/graphql/<module>.type-defs.ts.
+Export a GraphQL template string:
+export const usersTypeDefs = `#graphql ... `;
+
+Use this pattern:
+- Define object types
+- Define list and pagination types
+- Define success response types
+- Define create and update input types
+- Extend Query and Mutation
+- Attach authorization directives
+
+A module should include:
+- List query
+- Get-by-ID query
+- Create mutation
+- Update mutation
+- Delete mutation
+
+Paginated list types include:
+- items
+- total
+- limit
+- offset
+
+The project uses @authenticated and @hasPermission directives. Public operations use @public.
+
+17. GraphQL RESOLVERS
+---------------------
+Create src/modules/<module>/graphql/<module>.resolvers.ts.
+
+Resolvers should:
+- Be thin adapters between GraphQL and services
+- Pass GraphQL arguments to the service
+- Convert GraphQL IDs to numbers when required
+- Return standard response objects with message and data
+- Format dates to ISO strings when custom field resolvers are used
+
+Typical structure:
+export const usersResolvers = {
+  Query: {},
+  Mutation: {},
+  User: {},
+};
+
+Resolvers must not contain most database logic. Database operations belong in services.
+
+18. GraphQL SCHEMA ASSEMBLY
+---------------------------
+Create src/graphql/schema.ts.
+
+Import:
+- authorizationTypeDefs
+- all module typeDefs
+- all module resolvers
+
+Use mergeResolvers from @graphql-tools/merge.
+Use makeExecutableSchema from @graphql-tools/schema.
+
+Each module typeDef must contain unique operation names.
+Each module's mutation type should use extend type Mutation.
+Each module's query type should use extend type Query when it is not the users module.
+
+Apollo Server receives the executable schema and wraps it with authorization directives.
+
+19. GraphQL SERVER CONFIGURATION
+-------------------------------
+Create src/graphql/graphql-server.ts.
+
+The server:
+- Applies authorization directives to the executable schema
+- Creates an ApolloServer with GraphQLContext
+- Starts Apollo Server
+- Registers /graphql with the Express integration
+- Creates request context from each HTTP request
+- Disables stack traces in formatted GraphQL error responses
+
+Apollo Studio or GraphQL Sandbox can query the endpoint after the server starts.
+
+Example login request:
+
+mutation {
+  login(input: {
+    email: "admin@example.com"
+    password: "Admin@123"
+  }) {
+    message
+    data {
+      accessToken
+      tokenType
+      expiresIn
+      user {
+        id
+        firstName
+        lastName
+        email
+        roleId
+      }
+    }
+  }
+}
+
+Send protected requests with this header:
+Authorization: Bearer <accessToken>
+
+20. JWT AUTHENTICATION
+----------------------
+Create src/modules/auth/auth.service.ts.
+
+Login flow:
+1. Validate email and password using Joi
+2. Convert email to lowercase
+3. Find the user with password and role
+4. Compare password with bcrypt
+5. Verify user is active
+6. Verify role is active
+7. Verify JWT_SECRET exists
+8. Sign a JWT containing userId and roleId
+9. Return accessToken, tokenType, expiresIn, and user
+
+Create src/graphql/graphql-context.ts.
+
+For every GraphQL request:
+1. Read the Authorization header
+2. Accept only Bearer token format
+3. Verify JWT secret and signature
+4. Validate userId and roleId types
+5. Load current user permissions from the database
+6. Reject deleted, inactive, or unavailable users and roles
+7. Return currentUser or null
+
+21. PERMISSION AUTHORIZATION
+----------------------------
+Create src/graphql/directives/authorization.type-defs.ts:
+- directive @public on FIELD_DEFINITION
+- directive @authenticated on FIELD_DEFINITION
+- directive @hasPermission(permission: String!) on FIELD_DEFINITION
+
+Create src/graphql/directives/authorization.directives.ts:
+- Wrap root Query and Mutation fields
+- Require exactly one authorization directive on every root operation
+- Apply @public without authentication
+- Apply @authenticated for a valid login
+- Apply @hasPermission for a login that has the specified permission
+- Leave GraphQL introspection fields alone
+
+Create src/common/middleware/graphql-auth.middleware.ts:
+- Throw UNAUTHENTICATED when no valid user exists
+- Throw FORBIDDEN for authenticated users without a required permission
+- Return normally when the permission exists
+
+The context loads permissions dynamically for each request, so role/permission changes take effect without issuing a new server build.
+
+22. MODULE API INVENTORY
+------------------------
+Authentication:
+- login
+
+Users:
+- me
+- users
+- user
+- createUser
+- updateUser
+- deleteUser
+
+Roles:
+- roles
+- role
+- createRole
+- updateRole
+- deleteRole
+
+Permissions:
+- permissions
+- permission
+- createPermission
+- updatePermission
+- deletePermission
+
+Role Permissions:
+- rolePermissions
+- rolePermission
+- createRolePermission
+- updateRolePermission
+- deleteRolePermission
+
+Addresses:
+- addresses
+- address
+- createAddress
+- updateAddress
+- deleteAddress
+
+Family Details:
+- familyDetails
+- familyDetail
+- createFamilyDetail
+- updateFamilyDetail
+- deleteFamilyDetail
+
+Seeded permissions use names such as:
+USER_CREATE, USER_READ, USER_UPDATE, USER_DELETE
+ROLE_CREATE, ROLE_READ, ROLE_UPDATE, ROLE_DELETE
+PERMISSION_CREATE, PERMISSION_READ, PERMISSION_UPDATE, PERMISSION_DELETE
+ROLE_PERMISSION_CREATE, ROLE_PERMISSION_READ, ROLE_PERMISSION_UPDATE, ROLE_PERMISSION_DELETE
+ADDRESS_CREATE, ADDRESS_READ, ADDRESS_UPDATE, ADDRESS_DELETE
+FAMILY_DETAIL_CREATE, FAMILY_DETAIL_READ, FAMILY_DETAIL_UPDATE, FAMILY_DETAIL_DELETE
+
+23. JOI VALIDATION
+------------------
+Create <module>.validation.ts next to the service.
+
+Recommended schemas:
+- get<Module>sSchema for limit and offset
+- get<Module>ByIdSchema for positive numeric IDs
+- create<Module>Schema for required creation fields
+- update<Module>Schema with optional fields and min(1)
+- delete<Module>Schema for positive IDs
+- validateInput(schema, input) for common validation
+
+Validation behavior:
+- abortEarly: false
+- stripUnknown: true
+- GraphQLError code: BAD_USER_INPUT
+- Return the sanitized Joi value
+
+Examples:
+- List limit is normally 1 to 100 and defaults to 20
+- Offset is non-negative and defaults to 0
+- IDs are positive integers
+- Emails are trimmed, lowercased where appropriate, and validated
+- Passwords use minimum 8 and maximum 72 characters
+- Update schemas require at least one field
+
+24. SERVICE IMPLEMENTATION
+-------------------------
+Create <module>.service.ts.
+
+Services should:
+- Retrieve repositories from AppDataSource
+- Validate input before database operations
+- Use relations to load related entities
+- Use findAndCount for paginated lists
+- Order lists deterministically
+- Check uniqueness and referential existence
+- Hash passwords when users are created or changed
+- Convert Joi input to database fields
+- Throw GraphQLError for domain and not-found errors
+- Return entities or list objects
+- Use softDelete for delete operations
+- Use withDeleted for uniqueness and seed checks
+
+GraphQL errors should use stable extension codes such as:
+- BAD_USER_INPUT
+- UNAUTHENTICATED
+- FORBIDDEN
+- NOT_FOUND
+- CONFLICT
+
+25. SOFT DELETE STRATEGY
+------------------------
+Entities include deletedAt columns.
+
+Delete operations call repository.softDelete(id).
+Soft-deleted records are excluded by normal repository queries.
+Unique seed lookups use withDeleted: true.
+Seeders restore soft-deleted records where appropriate.
+
+Use RESTRICT foreign keys to prevent orphaned or unsafe deletes.
+
+26. REST AND WEB CONFIGURATION
+------------------------------
+REST health route:
+GET /api/health
+
+Web route:
+GET /
+
+Controllers return health and web-view responses. Static assets are served from public, and EJS views are loaded from src/views.
+
+27. SECURITY CONFIGURATION
+--------------------------
+The project uses:
+- Helmet
+- CORS allowlist
+- JWT verification
+- bcrypt password hashing
+- Joi input validation
+- Permission directives
+- Formatted GraphQL errors without stack traces
+- Soft deletes
+- PostgreSQL constraints
+- RESTRICT foreign keys
+
+Recommended future hardening:
+- Add express-rate-limit to login and mutation routes
+- Rotate and revoke JWTs if needed
+- Store refresh tokens in a secure store for longer sessions
+- Add request limits smaller than Express defaults
+- Use an allowlisted CORS origin in production
+- Hide GraphQL introspection in production
+- Configure HTTPS and secure cookies if cookies are later introduced
+- Use environment-specific secrets
+- Add security and audit logging
+
+28. SUCCESS AND ERROR MESSAGES
+------------------------------
+Common messages are stored in src/common/constants/messages.ts.
+The project uses standard messages for:
+- LOGIN
+- RETRIEVED
+- LIST_RETRIEVED
+- NO_RECORDS_FOUND
+- CREATED
+- UPDATED
+- DELETED
+
+GraphQL responses generally use:
+{
+  message: "message",
+  data: ...
+}
+
+Delete responses use a Boolean data field.
+
+29. DATE AND ID SERIALIZATION
+-----------------------------
+GraphQL types use String for createdAt and updatedAt.
+Resolvers convert JavaScript Date values to ISO strings.
+GraphQL ID values are received as strings and converted to numbers by services or resolvers.
+
+30. AVAILABLE DEVELOPMENT COMMANDS
+----------------------------------
+npm install                    Install dependencies
+npm run dev                    Start development server with file watching
+npm run typecheck              Run TypeScript type checking
+npm run build                  Compile TypeScript into dist
+npm start                      Run compiled server
+npm run seed:dev               Run development seeders
+npm run seed                   Run compiled seeders
+npm run migration:generate -- src/database/migrations/NewMigration
+                               Generate a migration
+npm run migration:run:dev      Run development migrations
+npm run migration:revert:dev   Revert latest development migration
+npm run migration:show:dev     Show development migration status
+npm run migration:run          Run compiled production migrations
+npm run migration:revert       Revert compiled latest migration
+npm run migration:show         Show compiled migration status
+
+Useful npm diagnostics:
+npm outdated
+npm audit
+npm audit fix
+
+Useful Git commands:
+git status
+git add .
+git commit -m "Initial project setup"
+git log --oneline
+
+31. DEVELOPMENT STARTUP WORKFLOW
+--------------------------------
+1. Create PostgreSQL database
+2. Copy .env.example to .env
+3. Enter database credentials
+4. Set a strong JWT secret
+5. Set admin and normal-user credentials
+6. Install dependencies
+7. Run migrations
+8. Run seeders
+9. Start the server
+
+Commands:
+npm install
+npm run migration:run:dev
+npm run seed:dev
+npm run dev
+
+Open:
+http://localhost:4000
+http://localhost:4000/api/health
+http://localhost:4000/graphql
+
+32. PRODUCTION BUILD WORKFLOW
+-----------------------------
+1. Set NODE_ENV=production
+2. Set production database variables
+3. Set a strong production JWT secret
+4. Set CORS origin
+5. Install dependencies
+6. Build the TypeScript project
+7. Run production migrations
+8. Run production seeders if desired
+9. Start the server
+
+Commands:
+npm install
+npm run build
+npm run migration:run
+npm run seed
+npm start
+
+Production migrations and seeders use compiled JavaScript files from dist.
+
+33. ADDING A NEW GRAPHQL MODULE
+-------------------------------
+Example module name: customers
+
+Create:
+src/modules/customers/entities/customer.entity.ts
+src/modules/customers/customers.validation.ts
+src/modules/customers/customers.service.ts
+src/modules/customers/graphql/customers.type-defs.ts
+src/modules/customers/graphql/customers.resolvers.ts
+
+Steps:
+1. Add the entity decorators and relationships
+2. Generate and run a migration
+3. Add Joi schemas
+4. Implement CRUD services
+5. Add GraphQL types and inputs
+6. Add public, authenticated, or permission directives
+7. Add resolver functions
+8. Import typeDefs and resolvers in src/graphql/schema.ts
+9. Add CRUD permissions to the permission seeder
+10. Run seeders
+11. Test list, get, create, update, and delete operations
+
+34. TESTING CHECKLIST
+---------------------
+Before a release:
+- npm run typecheck
+- npm run build
+- Verify database migrations run successfully
+- Verify migrations can revert successfully in a disposable database
+- Verify seeders are repeatable
+- Login with the seeded admin account
+- Login with the seeded normal account
+- Verify public operations work without a token
+- Verify protected operations reject missing tokens
+- Verify permission checks reject unauthorized roles
+- Verify CRUD operations
+- Verify pagination limits
+- Verify duplicate email/role/permission conflicts
+- Verify soft-delete behavior
+- Verify REST health endpoint
+- Verify CORS origin
+- Verify GraphQL error codes
+- Verify no sensitive data or stack traces are exposed
+
+35. COMMON TROUBLESHOOTING
+--------------------------
+Database connection fails:
+- Check DB_HOST and DB_PORT
+- Confirm PostgreSQL is running
+- Confirm database exists
+- Confirm username and password
+- Confirm the PostgreSQL server accepts TCP connections
+
+Migration connection fails:
+- Verify data-source entity and migration globs
+- Use npm scripts for development migrations
+- Check NODE_ENV
+- Make sure dotenv loads before database configuration
+
+JWT authentication fails:
+- Confirm JWT_SECRET matches the login server secret
+- Confirm the Authorization header uses "Bearer <token>"
+- Confirm the token has not expired
+- Confirm the user and role remain active
+
+Permission denied:
+- Confirm the user role is assigned the required permission
+- Re-run seeders
+- Inspect role-permission records
+- Verify exact permission spelling
+
+GraphQL directive error:
+- Every root Query and Mutation field needs exactly one of:
+  @public
+  @authenticated
+  @hasPermission(permission: "...")
+
+Duplicate entity error:
+- Check unique indexes
+- Check withDeleted lookups
+- Use 23505 PostgreSQL conflict handling where implemented
+
+Build errors:
+- Run npm run typecheck
+- Check ESM .js suffixes in source imports
+- Check strict noUnusedLocals and noUnusedParameters settings
+- Confirm compiled paths match dist module locations
+
+Port already in use:
+- Change PORT in .env
+- Stop the existing Node.js process
+- On Windows, use netstat -ano and taskkill if necessary
+
+36. GIT IGNORE RECOMMENDATIONS
+-------------------------------
+Recommended .gitignore entries:
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+coverage/
+*.log
+.DS_Store
+
+Never commit:
+- .env
+- database passwords
+- JWT secrets
+- private keys
+- access tokens
+- local database dumps
+
+37. FINAL IMPLEMENTATION CHECKLIST
+----------------------------------
+- Node.js and PostgreSQL installed
+- Package dependencies installed
+- TypeScript configured
+- Environment file created
+- Database created
+- Initial migration created
+- Initial migration run
+- Admin and User roles seeded
+- Permissions seeded
+- Role-permission links seeded
+- Admin and normal-user accounts seeded
+- Express server starts
+- GraphQL server mounts at /graphql
+- Login mutation works
+- JWT context works
+- Permission directives work
+- CRUD modules work
+- REST health endpoint works
+- Web route works
+- Build and production startup tested
